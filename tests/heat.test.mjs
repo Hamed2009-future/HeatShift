@@ -1,0 +1,14 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {F,C,heatIndex,sanitize,analyze,DEMO,planText,SOURCES} from '../heat.mjs';
+test('NWS example: 100F and 55% humidity is about 124F',()=>{let h=heatIndex(C(100),55);assert(h.valid);assert(Math.abs(h.f-124)<1.5)});
+test('NWS example: 90F and 70% humidity is about 106F',()=>{let h=heatIndex(C(90),70);assert(h.valid);assert(Math.abs(h.f-106)<1.5)});
+test('NWS example: 90F and 20% humidity is about 86F',()=>{let h=heatIndex(C(90),20);assert(h.valid);assert(Math.abs(h.f-86)<1.5)});
+test('below 80°F chart threshold uses simpler formula',()=>assert.equal(heatIndex(20,50).category,'below'));
+test('invalid and extreme inputs do not yield a numeric classification',()=>{for(const [t,r] of [[41,50],[26,99],[NaN,20],['30',50],[40,90]])assert.equal(heatIndex(t,r).valid,false)});
+test('conversion round trip',()=>assert(Math.abs(C(F(33.2))-33.2)<1e-8));
+test('comparison counts person-minutes not health outcomes',()=>{const x=analyze(DEMO);assert.equal(x.minutesSaved,20);assert.equal(x.personMinutes,640);assert(x.difference>0)});
+test('indoor planning counts zero outdoor minutes, independent of outside weather',()=>{const x=analyze({...DEMO,settingB:'indoor'});assert.equal(x.outdoorB,0);assert.equal(x.personMinutes,1440)});
+test('active alerts remain explicit',()=>assert(analyze({...DEMO,alert:'active'}).blockers.some(x=>x.includes('alert is active'))));
+test('sanitizer limits persisted malformed entries and outdoor duration',()=>{let s=sanitize({...DEMO,students:-2,duration:12,minutesA:180,activity:'garbage',timeA:'xx',water:'true'});assert.equal(s.students,1);assert.equal(s.minutesA,12);assert.equal(s.activity,DEMO.activity);assert.equal(s.timeA,DEMO.timeA);assert.equal(s.water,false)});
+test('text plan identifies proxy and cite sources',()=>{let text=planText(DEMO,analyze(DEMO));assert(text.includes('not an estimate of health outcomes'));for(const s of SOURCES)assert(text.includes(s.url))});
